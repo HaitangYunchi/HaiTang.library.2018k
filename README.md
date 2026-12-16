@@ -159,6 +159,23 @@ var (success, message) = await update.ReplaceBind("卡密ID", "新机器码");
 
 ### 4. 云变量操作
 
+#### 数据格式
+
+服务端解密后的原始数据是 JSON 数组，每个元素包含 4 个字段：
+
+```json
+[
+  {
+    "key": "VersionNumber",
+    "value": "1.0.0",
+    "status": "y",
+    "softwareId": "134A845E..."
+  }
+]
+```
+
+SDK 的 `GetCloudVarArray()` 会将其扁平化为 `{ "VersionNumber": "1.0.0" }` 格式。
+
 #### 获取云变量
 
 ```c#
@@ -167,6 +184,13 @@ string value = await update.GetCloudVariables("变量名");
 
 - **参数**: `VarName` - 云端变量名称
 - **返回值**: `string` - 变量值
+
+#### 获取所有云变量（返回 JSON 对象）
+
+```c#
+string jsonAll = await update.GetCloudVarArray();
+// 返回格式: {"key1":"value1","key2":"value2"}
+```
 
 #### 设置/更新云变量
 

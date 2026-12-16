@@ -488,7 +488,7 @@ namespace HaiTang.Library.Api2018k
                 string jsonString = await response.Content.ReadAsStringAsync();
                 var _JsonData = JsonConvert.DeserializeObject<Json2018K>(jsonString);
                 string key = Tools.ExecuteWithDeveloperKey(k => k);
-                jsonData = _JsonData?.data != null ? AesDecryptData(_JsonData.data, key) : string.Empty;
+                jsonData = _JsonData?.data != null ? Tools.ServerDecrypt(_JsonData.data, key) : string.Empty;
                 result = true;
                 return string.Empty;
             });
@@ -715,7 +715,7 @@ namespace HaiTang.Library.Api2018k
                 string jsonString = await response.Content.ReadAsStringAsync();
                 var _JsonData = JsonConvert.DeserializeObject<Json2018K>(jsonString);
                 string key = Tools.ExecuteWithDeveloperKey(k => k);
-                return _JsonData?.data != null ? AesDecryptData(_JsonData.data, key) : string.Empty;
+                return _JsonData?.data != null ? Tools.ServerDecrypt(_JsonData.data, key) : string.Empty;
             });
         }
 
@@ -1350,115 +1350,6 @@ namespace HaiTang.Library.Api2018k
                 }
                 return string.Empty;
             }
-        }
-
-        /// <summary>
-        /// 解密数据
-        /// </summary>
-        /// <param name="encryptedText">加密文本</param>
-        /// <param name="secret">解密密钥</param>
-        /// <returns>返回解密后的文本</returns>
-        private string AesDecryptData(string encryptedText, string secret)
-        {
-            byte[] cipherData = Convert.FromBase64String(encryptedText);
-            if (cipherData.Length < 16)
-            {
-                Log.Error("无效的加密文本");
-                throw new ArgumentException("无效的加密文本");
-            }
-            byte[] saltData = new byte[8];
-            Array.Copy(cipherData, 8, saltData, 0, 8);
-            GenerateKeyAndIV(saltData, Encoding.Default.GetBytes(secret), out byte[] key, out byte[] iv);
-            byte[] data = new byte[cipherData.Length - 16];
-            Array.Copy(cipherData, 16, data, 0, data.Length);
-            using (Aes aes = Aes.Create())
-            {
-                aes.Key = key;
-                aes.IV = iv;
-                aes.Mode = CipherMode.CBC;
-                aes.Padding = PaddingMode.PKCS7;
-                using (ICryptoTransform decryptor = aes.CreateDecryptor())
-                using (MemoryStream ms = new MemoryStream(data))
-                using (CryptoStream cs = new CryptoStream(ms, decryptor, CryptoStreamMode.Read))
-                using (StreamReader sr = new StreamReader(cs, Encoding.UTF8))
-                {
-                    return sr.ReadToEnd();
-                }
-            }
-        }
-
-        
-
-        /// <summary>
-        /// 生成加密密钥和初始化向量
-        /// </summary>
-        /// <param name="saltData">盐值数据</param>
-        /// <param name="password">密码数据</param>
-        /// <param name="key">输出的密钥</param>
-        /// <param name="iv">输出的初始化向量</param>
-        private void GenerateKeyAndIV(byte[] saltData, byte[] password, out byte[] key, out byte[] iv)
-        {
-            StringBuilder str = new StringBuilder();
-            string md5str = "";
-            for (int i = 0; i < 3; i++)
-            {
-                byte[] previousMd5 = HexStringToBytes(md5str);
-                byte[] combined = CombineBytes(previousMd5, password, saltData);
-                using (MD5 md5 = MD5.Create())
-                {
-                    byte[] hash = md5.ComputeHash(combined);
-                    md5str = BytesToHexString(hash);
-                    str.Append(md5str);
-                }
-            }
-            byte[] resultBytes = HexStringToBytes(str.ToString());
-            key = new byte[32];
-            iv = new byte[16];
-            Array.Copy(resultBytes, 0, key, 0, 32);
-            Array.Copy(resultBytes, 32, iv, 0, 16);
-        }
-
-        /// <summary>
-        /// 将十六进制字符串转换为字节数组
-        /// </summary>
-        /// <param name="hex">十六进制字符串</param>
-        /// <returns>返回转换后的字节数组</returns>
-        private byte[] HexStringToBytes(string hex)
-        {
-            if (string.IsNullOrEmpty(hex)) return new byte[0];
-            if (hex.Length % 2 != 0) throw new ArgumentException("Hexadecimal string must have even length");
-            byte[] bytes = new byte[hex.Length / 2];
-            for (int i = 0; i < hex.Length; i += 2)
-                bytes[i / 2] = Convert.ToByte(hex.Substring(i, 2), 16);
-            return bytes;
-        }
-
-        /// <summary>
-        /// 将字节数组转换为十六进制字符串
-        /// </summary>
-        /// <param name="bytes">字节数组</param>
-        /// <returns>返回转换后的十六进制字符串</returns>
-        private string BytesToHexString(byte[] bytes)
-        {
-            return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
-        }
-
-        /// <summary>
-        /// 合并多个字节数组
-        /// </summary>
-        /// <param name="arrays">要合并的字节数组</param>
-        /// <returns>返回合并后的字节数组</returns>
-        private byte[] CombineBytes(params byte[][] arrays)
-        {
-            int length = arrays.Sum(arr => arr.Length);
-            byte[] combined = new byte[length];
-            int offset = 0;
-            foreach (byte[] array in arrays)
-            {
-                Array.Copy(array, 0, combined, offset, array.Length);
-                offset += array.Length;
-            }
-            return combined;
         }
 
         #endregion

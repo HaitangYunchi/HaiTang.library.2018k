@@ -276,6 +276,30 @@ var (success, message) = await update.ReplaceBind("AUTH_ID", "NEW_MACHINE_CODE")
 
 ## 6. 云变量 API
 
+### 数据格式说明
+
+服务端返回的加密数据经 `Tools.ServerDecrypt` 解密后是一个 JSON 数组，每个元素包含 **4 个字段**：
+
+```json
+[
+  {
+    "key": "变量名称",
+    "value": "变量值",
+    "status": "y",
+    "softwareId": "所属实例ID"
+  }
+]
+```
+
+| 字段 | 说明 |
+|------|------|
+| `key` | 变量名称 |
+| `value` | 变量值 |
+| `status` | 状态标识（`"y"` = 启用） |
+| `softwareId` | 所属软件实例 ID |
+
+SDK 的 `GetCloudVarArray()` 会将其扁平化为键值对对象返回。
+
 ### 6.1 获取单个云变量
 
 **方法签名**:
@@ -295,10 +319,19 @@ string value = await update.GetCloudVariables("MyVariable");
 public async Task<string> GetCloudVarArray()
 ```
 
+**返回格式**（扁平化 key-value 对象）:
+```json
+{
+  "VersionNumber": "1.0.0",
+  "ApiUrl": "https://api.example.com",
+  "IsAvailable": "true"
+}
+```
+
 **示例**:
 ```csharp
 string jsonResult = await update.GetCloudVarArray();
-// 返回格式: {"key1":"value1","key2":"value2"}
+Console.WriteLine(jsonResult);
 ```
 
 ### 6.3 更新云变量
@@ -564,4 +597,4 @@ using (var update = new Update())
 
 ---
 
-**生成时间**: 2026年06月11日
+**生成时间**: 2026年12月16日

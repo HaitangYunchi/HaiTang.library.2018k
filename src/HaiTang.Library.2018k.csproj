@@ -4,9 +4,11 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- 让 NuGet 依赖 DLL 复制到输出目录（Obfuscar 3.0 要求） -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <PackageId>$(AssemblyName)</PackageId>
     <Title>$(AssemblyName)</Title>
-    <Version>1.5.8-alpha5</Version>
+    <Version>1.5.9</Version>
     <Authors>HaiTangYunchi</Authors>
     <Product>$(AssemblyName)</Product>
     <Description>提供与软件更新、用户管理、卡密验证、云变量操作等相关的 API 封装方法。
@@ -61,13 +63,13 @@ Update 类标记为 sealed，防止派生类破坏安全模型
 
 	<ItemGroup>
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-		<PackageReference Include="NLog" Version="6.1.3" />
-		<PackageReference Include="Obfuscar" Version="2.2.50">
+		<PackageReference Include="NLog" Version="6.2.2" />
+		<PackageReference Include="Obfuscar" Version="3.0.2">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="System.Management" Version="10.0.9" />
-		<PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.9" />
+		<PackageReference Include="System.Management" Version="11.0.1" />
+		<PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -108,21 +110,23 @@ Update 类标记为 sealed，防止派生类破坏安全模型
 	<!-- 核心：在Release构建后自动执行混淆并覆盖主输出文件的Target -->
 	<Target Name="ObfuscarTask" AfterTargets="AfterBuild" Condition="'$(Configuration)' == 'Release'">
 		<PropertyGroup>
-			<!-- 定义混淆命令 -->
-			<ObfuscateCommand>"$(Obfuscar)" obfuscar.xml</ObfuscateCommand>
-			<!-- 正确定义混淆后的文件路径（与obfuscar.xml中的OutPath对应） -->
 			<ObfuscatedOutputDir>$(OutDir)Obfuscated</ObfuscatedOutputDir>
 			<ObfuscatedDllPath>$(ObfuscatedOutputDir)\$(TargetFileName)</ObfuscatedDllPath>
+			<ObfuscarTempConfig>$(OutDir)obfuscar.generated.xml</ObfuscarTempConfig>
 		</PropertyGroup>
 
-		<!-- 步骤1: 执行混淆 -->
-		<Message Text="[Obfuscar] 开始执行代码混淆..." Importance="high" />
-		<Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="$(ObfuscateCommand)" />
+		<!-- 步骤1: 生成带绝对路径的 obfuscar 配置文件 -->
+		<Message Text="[Obfuscar] 生成配置文件..." Importance="high" />
+		<Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="powershell -NoProfile -ExecutionPolicy Bypass -File obfuscar-generate.ps1" />
 
-		<!-- 步骤2: 将混淆后的DLL复制回主输出目录，覆盖原始文件 -->
+		<!-- 步骤2: 执行混淆（配置文件路径必须绝对路径） -->
+		<Message Text="[Obfuscar] 开始执行代码混淆..." Importance="high" />
+		<Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(Obfuscar)&quot; &quot;$([System.IO.Path]::GetFullPath($(ObfuscarTempConfig)))&quot;" />
+
+		<!-- 步骤3: 将混淆后的DLL复制回主输出目录，覆盖原始文件 -->
 		<Copy SourceFiles="$(ObfuscatedDllPath)" DestinationFiles="$(TargetPath)" OverwriteReadOnlyFiles="true" Condition="Exists('$(ObfuscatedDllPath)')" />
 
-		<!-- 步骤3: 输出最终结果信息 -->
+		<!-- 步骤4: 输出最终结果信息 -->
 		<Message Text="[Obfuscar] 混淆成功！文件已复制至: $(TargetPath)" Importance="high" Condition="Exists('$(ObfuscatedDllPath)')" />
 		<Warning Text="[Obfuscar] 警告：未找到混淆输出文件 '$(ObfuscatedDllPath)'，打包的可能是未混淆版本。" Condition="!Exists('$(ObfuscatedDllPath)')" />
 	</Target>
