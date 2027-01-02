@@ -1,0 +1,176 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- 本仓库包版本一律就地声明；显式关闭中央包管理，避免被上层目录的 Directory.Packages.props 接管 -->
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <!-- 让 NuGet 依赖 DLL 复制到输出目录（Obfuscar 3.0 要求） -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <PackageId>$(AssemblyName)</PackageId>
+    <Title>$(AssemblyName)</Title>
+    <Version>2.0.0-preview.9</Version>
+    <Authors>HaiTangYunchi</Authors>
+    <Product>$(AssemblyName)</Product>
+    <Description>提供与软件更新、用户管理、卡密验证、云变量操作等相关的 API 封装方法。
+支持多 API 地址故障转移、健康检测、加密解密等功能。</Description>
+    <PackageIcon>update.png</PackageIcon>
+    <PackageLicenseFile>License.txt</PackageLicenseFile>
+    <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
+    <IncludeSymbols>False</IncludeSymbols>
+    <SymbolPackageFormat>symbols.nupkg</SymbolPackageFormat>
+    <RepositoryUrl>https://github.com/HaitangYunchi/HaiTang.library.2018k.git</RepositoryUrl>
+    <PackageTags>HaiTangYunchi;HaiTang.library;HaiTang.library.2018k;Update;haitang;yunchi;haitangyunchi;update;upgrade</PackageTags>
+    <Copyright>Copyright © 2026 HaiTangYunchi. All rights reserved.</Copyright>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>True</GenerateDocumentationFile>
+    <PackageProjectUrl>https://www.nuget.org/packages/HaiTang.library.2018k</PackageProjectUrl>
+    <PackageReleaseNotes>更新日志 (v2.0.0)
+
+2.0.0-preview.8 修复 CheckLoginAsync 解密失败静默问题
+改用会抛异常的 Tools.ServerDecryptToJson 解析 refreshToken，不再把「程序异常: …」错误文案当令牌发给服务端
+疑似 Base64 密文却解密失败时抛 ArgumentException（原先静默使用原文）
+传入 TimeCrypt（时间加密串，内容为 10/13 位时间戳）时抛 ArgumentException 并说明客户端无 refreshToken
+校验失败时按 Warn 级别记录 Code / Message / 原始响应片段，便于定位服务端路由或会话问题
+
+2.0.0-preview.7 新增重载
+Tools.ServerEncrypt(string json, string key)：直接加密已是 JSON 的字符串，不再二次序列化
+Tools.ServerDecryptToJson(string encryptedData, string key)：解密失败抛异常，便于上层区分密文非法与密钥不匹配
+原有 ServerEncrypt(object, string) / ServerDecrypt(string, string) 行为不变
+
+2.0.0-preview.6 缺陷修复
+Constants.SetEmail / SetPassword 不再对已 MarkReadOnly 的 SecureString 调用 Clear()，
+改为整体替换新实例：修复同一进程内「首次登录成功后再次登录必抛 Instance is read-only」的缺陷。
+（退出登录后重新登录、切换账号都不再需要重启应用）
+
+注意：本次为破坏性更新，无兼容层
+
+接口覆盖
+/v3 业务接口 15/15、/adm 业务接口 57/57，合计 72/72
+不做 /authorize/v1 与旧版 open.js
+
+JSON 类型规范
+公开模型数字一律 int / long（可空 int? / long?），布尔一律 true / false
+不再出现 "y" / "n" 与数字字符串；脏数据只保留在 internal 传输层
+所有序列化调用点统一走 JsonSettings.V3 / JsonSettings.Admin，不修改宿主进程默认设置
+新增 Tools.ToJson(value, indented) 作为对外输出统一入口
+
+/v3 重构（5 个方法替换）
+ActivationKey → ActivateAsync
+CreateNetworkAuthentication → CreateAuthCardAsync
+ReplaceBind → ReplaceBindAsync
+CustomerRegister → RegisterCustomerAsync
+Recharge → RechargeAsync
+统一返回 V3Result&lt;T&gt;，业务失败以 1001~1016 错误码返回，不抛异常
+新增 GetAuthCardInfoAsync（卡密详情）、CheckLoginAsync（登录态校验）
+新增 ServerTimeOffset 服务器时间校准，修复本机时钟偏差导致的 10~20 秒时效校验失败
+GetNumberOfDays 不再降级，新增 GetNumberOfHours / GetNumberOfMinutes
+云变量不存在或解析失败时返回空字符串 / {}，不再抛异常
+
+/adm 修正（7 处协议修正）
+子账户登录改为 agentKey 专属链接：LoginWithAgentKeyAsync，旧 parentId 重载 [Obsolete(..., true)] 编译期禁用
+新增 GetAgentEntry / GetAgentKey / ResetAgentKey 三件套
+权限目录改为服务端常量真源：4 组 11 项，快照带 IsFromServer 标记，离线回退镜像
+查看类权限改为"已分配任意实例即可查看"，CanViewSoftwareList 判定
+补齐密码与安全 6 个接口（改密 / 找回 / 重置 / 重置 openId / 清除指纹）
+新增 LogoutAsync（服务端吊销 token），Logout() 仅本地清理
+分页上限 100 → 200，与心跳 / 注销的 401 行为对齐
+
+缺陷修复
+创建软件字段大小写错误（Name/Version → name/version）
+卡密列表软件 ID 映射错误（softwareId → privateKey）
+编辑软件接口未实现（NotImplementedException）
+token 写入 DefaultRequestHeaders 导致的并发覆盖
+后续请求复用过期 token 且无自动恢复
+健康检查探测路径改为服务端真实存在的 /v3/，并校验 success:true
+
+迁移说明
+详见仓库 .vs/doc/V3与Admin接口完善最终方案.md 第 4 章与第 7 章</PackageReleaseNotes>
+  </PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+		<DebugType>none</DebugType>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+		<DebugType>none</DebugType>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Remove="files\License.txt" />
+		<None Remove="files\update.png" />
+		<None Remove="files\README.md" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+		<PackageReference Include="NLog" Version="6.2.2" />
+		<PackageReference Include="Obfuscar" Version="3.0.2">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<PackageReference Include="System.Management" Version="11.0.1" />
+		<PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Resource Include="files\License.txt">
+			<Pack>True</Pack>
+			<PackagePath>\</PackagePath>
+		</Resource>
+		<Resource Include="files\README.md">
+			<Pack>True</Pack>
+			<PackagePath>\</PackagePath>
+		</Resource>
+		<Resource Include="files\update.png">
+			<Pack>True</Pack>
+			<PackagePath>\</PackagePath>
+		</Resource>
+	</ItemGroup>
+
+	<!-- 打包规则：将输出目录的所有相关文件打入NuGet包 -->
+	<ItemGroup>
+		<None Include="$(OutputPath)*.exe" Pack="true" PackagePath="content\" />
+		<None Include="$(OutputPath)*.json" Pack="true" PackagePath="content\" />
+		<None Include="$(OutputPath)*.dll" Pack="true" PackagePath="content\" />
+		<None Include="$(OutputPath)HaiTang.library.2018k.xml" Pack="true" PackagePath="content\" />
+		<None Include="$(OutputPath)*.targets" Pack="true" PackagePath="build/$(PackageId).targets" />
+	</ItemGroup>
+
+	<!-- 配置文件和目标文件的复制规则 -->
+	<ItemGroup>
+		<!-- 只在Release模式下将混淆配置文件复制到输出目录 -->
+		<None Update="obfuscar.xml" Condition="'$(Configuration)' == 'Release'">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Update="upgrade.targets">
+			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
+	<!-- 核心：在Release构建后自动执行混淆并覆盖主输出文件的Target -->
+	<Target Name="ObfuscarTask" AfterTargets="AfterBuild" Condition="'$(Configuration)' == 'Release'">
+		<PropertyGroup>
+			<ObfuscatedOutputDir>$(OutDir)Obfuscated</ObfuscatedOutputDir>
+			<ObfuscatedDllPath>$(ObfuscatedOutputDir)\$(TargetFileName)</ObfuscatedDllPath>
+			<ObfuscarTempConfig>$(OutDir)obfuscar.generated.xml</ObfuscarTempConfig>
+		</PropertyGroup>
+
+		<!-- 步骤1: 生成带绝对路径的 obfuscar 配置文件 -->
+		<Message Text="[Obfuscar] 生成配置文件..." Importance="high" />
+		<Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="powershell -NoProfile -ExecutionPolicy Bypass -File obfuscar-generate.ps1" />
+
+		<!-- 步骤2: 执行混淆（配置文件路径必须绝对路径） -->
+		<Message Text="[Obfuscar] 开始执行代码混淆..." Importance="high" />
+		<Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(Obfuscar)&quot; &quot;$([System.IO.Path]::GetFullPath($(ObfuscarTempConfig)))&quot;" />
+
+		<!-- 步骤3: 将混淆后的DLL复制回主输出目录，覆盖原始文件 -->
+		<Copy SourceFiles="$(ObfuscatedDllPath)" DestinationFiles="$(TargetPath)" OverwriteReadOnlyFiles="true" Condition="Exists('$(ObfuscatedDllPath)')" />
+
+		<!-- 步骤4: 输出最终结果信息 -->
+		<Message Text="[Obfuscar] 混淆成功！文件已复制至: $(TargetPath)" Importance="high" Condition="Exists('$(ObfuscatedDllPath)')" />
+		<Warning Text="[Obfuscar] 警告：未找到混淆输出文件 '$(ObfuscatedDllPath)'，打包的可能是未混淆版本。" Condition="!Exists('$(ObfuscatedDllPath)')" />
+	</Target>
+
+</Project>
