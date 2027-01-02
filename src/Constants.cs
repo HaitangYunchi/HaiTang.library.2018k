@@ -89,7 +89,6 @@ namespace HaiTang.Library.Api2018k
         public static readonly string[] ApiAddressList =
         {
             "http://api.2018k.cn",
-            "http://api.haitangyunchi.cn",
             "http://api2.2018k.cn",
             "http://api3.2018k.cn",
             "http://api4.2018k.cn"

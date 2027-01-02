@@ -10,7 +10,7 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <PackageId>$(AssemblyName)</PackageId>
     <Title>$(AssemblyName)</Title>
-    <Version>2.0.0-preview.9</Version>
+    <Version>2.0.1</Version>
     <Authors>HaiTangYunchi</Authors>
     <Product>$(AssemblyName)</Product>
     <Description>提供与软件更新、用户管理、卡密验证、云变量操作等相关的 API 封装方法。
@@ -26,9 +26,9 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <PackageProjectUrl>https://www.nuget.org/packages/HaiTang.library.2018k</PackageProjectUrl>
-    <PackageReleaseNotes>更新日志 (v2.0.0)
+    <PackageReleaseNotes>更新日志 (v2.0.1)
 
-2.0.0-preview.8 修复 CheckLoginAsync 解密失败静默问题
+2.0.1 修复 CheckLoginAsync 解密失败静默问题
 改用会抛异常的 Tools.ServerDecryptToJson 解析 refreshToken，不再把「程序异常: …」错误文案当令牌发给服务端
 疑似 Base64 密文却解密失败时抛 ArgumentException（原先静默使用原文）
 传入 TimeCrypt（时间加密串，内容为 10/13 位时间戳）时抛 ArgumentException 并说明客户端无 refreshToken
